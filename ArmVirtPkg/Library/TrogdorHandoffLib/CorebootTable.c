@@ -169,7 +169,6 @@ Probe (
   UINT32               RegSize;
   struct cb_header     *Header;
   struct cb_forward    *Forward;
-  EFI_STATUS           Status;
 
   if (EFI_ERROR (gBS->LocateProtocol (&gFdtClientProtocolGuid, NULL, (VOID **)&Fdt))) {
     return FALSE;
@@ -214,17 +213,50 @@ GetScanout (
   return EFI_UNSUPPORTED;
 }
 
+/**
+  @return The string at Index, or NULL if it does not end inside the record.
+**/
+STATIC
+CONST CHAR8 *
+MainboardString (
+  IN CONST struct cb_mainboard  *Board,
+  IN UINTN                      Index
+  )
+{
+  UINTN Limit;
+
+  Limit = Board->size - OFFSET_OF (struct cb_mainboard, strings);
+  if (Index >= Limit) {
+    return NULL;
+  }
+
+  if (AsciiStrnLenS ((CONST CHAR8 *)&Board->strings[Index], Limit - Index) == Limit - Index) {
+    return NULL;
+  }
+
+  return (CONST CHAR8 *)&Board->strings[Index];
+}
+
 STATIC
 EFI_STATUS
 GetMainboard (
   OUT TROGDOR_MAINBOARD  *Mainboard
   )
 {
-  //
-  // TODO: CB_TAG_MAINBOARD. Both indices must point at a NUL-terminated
-  // string inside the record.
-  //
-  return EFI_NOT_FOUND;
+  struct cb_mainboard  *Board;
+
+  Board = FindRecord (mHeader, CB_TAG_MAINBOARD);
+  if ((Board == NULL) || (Board->size <= OFFSET_OF (struct cb_mainboard, strings))) {
+    return EFI_NOT_FOUND;
+  }
+
+  Mainboard->Vendor     = MainboardString (Board, Board->vendor_idx);
+  Mainboard->PartNumber = MainboardString (Board, Board->part_number_idx);
+  if ((Mainboard->Vendor == NULL) || (Mainboard->PartNumber == NULL)) {
+    return EFI_NOT_FOUND;
+  }
+
+  return EFI_SUCCESS;
 }
 
 STATIC
