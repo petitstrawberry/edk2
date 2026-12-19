@@ -13,6 +13,8 @@
   ENTRY_POINT                    = TrogdorGopEntry
 
 [Sources]
+  EcBacklight.c
+  EcBacklight.h
   TrogdorGopDxe.c
 
 [Packages]
@@ -23,6 +25,7 @@
   OvmfPkg/OvmfPkg.dec
 
 [LibraryClasses]
+  BaseLib
   BaseMemoryLib
   DebugLib
   FrameBufferBltLib

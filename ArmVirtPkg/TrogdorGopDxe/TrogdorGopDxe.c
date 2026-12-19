@@ -21,6 +21,7 @@
 #include <Library/MemoryAllocationLib.h>
 #include <Library/TrogdorHandoffLib.h>
 #include <Library/UefiBootServicesTableLib.h>
+#include "EcBacklight.h"
 
 STATIC FRAME_BUFFER_CONFIGURE                *mBlt;
 STATIC EFI_GRAPHICS_OUTPUT_MODE_INFORMATION  mInfo;
@@ -129,6 +130,9 @@ typedef struct {
 #define DSI0_CTRL          0x0AE94004U
 #define DSI0_FIFO_STATUS   0x0AE9400CU
 #define GPIO12_IN_OUT      0x03D0C004U
+
+// What Depthcharge uses.
+#define BACKLIGHT_PERCENT  80
 
 // What coreboot sets: four data lanes, the clock lane, video mode, enable.
 #define DSI0_CTRL_VIDEO  ((0xF << 4) | BIT8 | BIT1 | BIT0)
@@ -246,9 +250,7 @@ IsDisplayPowered (
   Undo what Depthcharge does to stop the display.
 
   Builds of the Trogdor firmware branch do that before they start alternate
-  firmware, newer ones do not. Everything else is still set up. The brightness
-  comes from a PWM of the EC, which they also turn off and which this cannot
-  turn on again.
+  firmware, newer ones do not. Everything else is still set up.
 **/
 STATIC
 VOID
@@ -256,6 +258,8 @@ RestartDisplay (
   VOID
   )
 {
+  EFI_STATUS  Status;
+
   if (EFI_ERROR (MapMmioMemory (INTF1_TIMING_EN, sizeof (UINT32), EFI_MEMORY_UC | EFI_MEMORY_XP)) ||
       EFI_ERROR (MapMmioMemory (DSI0_CTRL, sizeof (UINT32), EFI_MEMORY_UC | EFI_MEMORY_XP)) ||
       EFI_ERROR (MapMmioMemory (GPIO12_IN_OUT, sizeof (UINT32), EFI_MEMORY_UC | EFI_MEMORY_XP)))
@@ -271,8 +275,9 @@ RestartDisplay (
   MmioWrite32 (DSI0_FIFO_STATUS, MmioRead32 (DSI0_FIFO_STATUS));  // Write 1 to clear
   MmioWrite32 (DSI0_CTRL, DSI0_CTRL_VIDEO);
   MmioWrite32 (INTF1_TIMING_EN, 1);
+  Status = EcSetBacklight (BACKLIGHT_PERCENT);
   MmioWrite32 (GPIO12_IN_OUT, BIT1);                              // Backlight enable
-  DEBUG ((DEBUG_INFO, "Display restarted\n"));
+  DEBUG ((DEBUG_INFO, "Display restarted, backlight: %r\n", Status));
 }
 
 EFI_STATUS
