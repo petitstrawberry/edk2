@@ -8,8 +8,9 @@
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
 
-#include <Uefi.h>
+#include <PiDxe.h>
 #include <Coreboot.h>
+#include <Library/DxeServicesTableLib.h>
 #include <Library/MapMmioLib.h>
 #include "HandoffInternal.h"
 
@@ -23,7 +24,7 @@
 STATIC struct cb_header  *mHeader;
 
 /**
-  Find the first record with the given tag. Only valid after Probe().
+  Find the first record with the given tag.
 **/
 STATIC
 VOID *
@@ -56,6 +57,102 @@ FindRecord (
   return NULL;
 }
 
+/**
+  Make part of the table readable. CBMEM may or may not be system memory to
+  DXE; system memory is already mapped.
+**/
+STATIC
+EFI_STATUS
+MapTableRange (
+  IN EFI_PHYSICAL_ADDRESS  Base,
+  IN UINT64                Size
+  )
+{
+  EFI_GCD_MEMORY_SPACE_DESCRIPTOR  First;
+  EFI_GCD_MEMORY_SPACE_DESCRIPTOR  Last;
+  EFI_STATUS                       Status;
+
+  if ((Size == 0) || (Base > MAX_UINT64 - Size)) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  Status = gDS->GetMemorySpaceDescriptor (Base, &First);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  Status = gDS->GetMemorySpaceDescriptor (Base + Size - 1, &Last);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  if ((First.GcdMemoryType == EfiGcdMemoryTypeSystemMemory) &&
+      (Last.GcdMemoryType == EfiGcdMemoryTypeSystemMemory))
+  {
+    return EFI_SUCCESS;
+  }
+
+  return MapMmioMemory (Base, Size, EFI_MEMORY_WB | EFI_MEMORY_XP);
+}
+
+/**
+  Checksum as coreboot computes it: 16-bit ones' complement with carry.
+**/
+STATIC
+UINT16
+CbCheckSum16 (
+  IN CONST UINT8  *Buffer,
+  IN UINTN        Length
+  )
+{
+  UINT32  Sum = 0;
+
+  for (UINTN Index = 0; Index < Length; Index++) {
+    Sum += (Index % 2 == 0) ? Buffer[Index] : ((UINT32)Buffer[Index] << 8);
+    Sum  = (Sum & 0xFFFF) + (Sum >> 16);
+  }
+
+  return (UINT16) ~Sum;
+}
+
+/**
+  Map and validate the table at Base.
+
+  @return The table, or NULL if Base does not hold a valid one.
+**/
+STATIC
+struct cb_header *
+MapTable (
+  IN EFI_PHYSICAL_ADDRESS  Base
+  )
+{
+  struct cb_header  *Header;
+
+  if ((Base == 0) || (Base & 3)) {
+    return NULL;
+  }
+
+  if (EFI_ERROR (MapTableRange (Base, sizeof (*Header)))) {
+    return NULL;
+  }
+
+  Header = (struct cb_header *)(UINTN)Base;
+
+  if ((Header->signature != CB_HEADER_SIGNATURE) ||
+      (Header->header_bytes < sizeof (*Header)) ||
+      (Header->header_bytes > MAX_TABLE_BYTES) ||
+      (Header->table_bytes == 0) ||
+      (Header->table_bytes > MAX_TABLE_BYTES) ||
+      EFI_ERROR (MapTableRange (Base, Header->header_bytes + Header->table_bytes)) ||
+      (CbCheckSum16 ((UINT8 *)Header, Header->header_bytes) != 0) ||
+      (CbCheckSum16 ((UINT8 *)Header + Header->header_bytes, Header->table_bytes) != 0))
+  {
+    return NULL;
+  }
+
+  return Header;
+}
+
 STATIC
 BOOLEAN
 Probe (
@@ -74,7 +171,7 @@ GetScanout (
 {
   struct cb_framebuffer  *Fb;
 
-  Fb = FindRecord (CB_TAG_FRAMEBUFFER);
+  Fb = FindRecord (mHeader, CB_TAG_FRAMEBUFFER);
   if (Fb == NULL) {
     return EFI_NOT_FOUND;
   }
