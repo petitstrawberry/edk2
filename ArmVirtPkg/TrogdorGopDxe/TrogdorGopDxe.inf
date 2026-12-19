@@ -19,12 +19,14 @@
   MdePkg/MdePkg.dec
   MdeModulePkg/MdeModulePkg.dec
   ArmVirtPkg/ArmVirtPkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
   OvmfPkg/OvmfPkg.dec
 
 [LibraryClasses]
   BaseMemoryLib
   DebugLib
   FrameBufferBltLib
+  IoLib
   MapMmioLib
   MemoryAllocationLib
   TrogdorHandoffLib
@@ -34,6 +36,7 @@
 [Protocols]
   gEfiDevicePathProtocolGuid      ## PRODUCES
   gEfiGraphicsOutputProtocolGuid  ## PRODUCES
+  gFdtClientProtocolGuid          ## CONSUMES
 
 [Depex]
-  TRUE
+  gFdtClientProtocolGuid
