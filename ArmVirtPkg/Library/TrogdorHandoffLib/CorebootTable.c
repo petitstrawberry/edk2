@@ -12,6 +12,7 @@
 #include <Coreboot.h>
 #include <Protocol/FdtClient.h>
 #include <Library/BaseLib.h>
+#include <Library/DebugLib.h>
 #include <Library/DxeServicesTableLib.h>
 #include <Library/MapMmioLib.h>
 #include <Library/UefiBootServicesTableLib.h>
@@ -265,8 +266,37 @@ GetDramSize (
   VOID
   )
 {
-  // TODO
-  return 0;
+  struct cb_memory        *Memory;
+  struct cb_memory_range  *Range;
+  UINTN                   Count;
+  UINT64                  Start;
+  UINT64                  End;
+  UINT64                  Low  = MAX_UINT64;
+  UINT64                  High = 0;
+
+  if ((Memory = FindRecord (mHeader, CB_TAG_MEMORY)) == NULL) {
+    return 0;
+  }
+
+  Count = (Memory->size - sizeof (*Memory)) / sizeof (*Range);
+  for (UINTN Index = 0; Index < Count; ++Index) {
+    Range = &Memory->map[Index];
+    if ((Range->type != CB_MEM_RAM) && (Range->type != CB_MEM_TABLE) && (Range->type != CB_MEM_RESERVED)) {
+      continue;
+    }
+    Start = LShiftU64 (Range->start.hi, 32) | Range->start.lo;
+    End   = Start + (LShiftU64 (Range->size.hi, 32) | Range->size.lo);
+    Low = MIN (Low, Start);
+    High = MAX (High, End);
+
+    DEBUG ((DEBUG_INFO, "cb mem %lx-%lx type %u\n", Start, End, Range->type));
+  }
+
+  if (High <= Low) {
+    return 0;
+  }
+
+  return ALIGN_VALUE (High - Low, SIZE_256MB);
 }
 
 CONST TROGDOR_HANDOFF  gCorebootTableHandoff = {
