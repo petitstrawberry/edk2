@@ -10,8 +10,11 @@
 
 #include <PiDxe.h>
 #include <Coreboot.h>
+#include <Protocol/FdtClient.h>
+#include <Library/BaseLib.h>
 #include <Library/DxeServicesTableLib.h>
 #include <Library/MapMmioLib.h>
+#include <Library/UefiBootServicesTableLib.h>
 #include "HandoffInternal.h"
 
 // The table is a few KiB. Refuse anything that cannot be one.
@@ -159,7 +162,38 @@ Probe (
   VOID
   )
 {
-  // TODO
+  FDT_CLIENT_PROTOCOL  *Fdt;
+  CONST UINT64         *Reg;
+  UINTN                AddressCells;
+  UINTN                SizeCells;
+  UINT32               RegSize;
+  struct cb_header     *Header;
+  struct cb_forward    *Forward;
+  EFI_STATUS           Status;
+
+  if (EFI_ERROR (gBS->LocateProtocol (&gFdtClientProtocolGuid, NULL, (VOID **)&Fdt))) {
+    return FALSE;
+  }
+
+  if (EFI_ERROR (Fdt->FindCompatibleNodeReg (Fdt, "coreboot", (CONST VOID **)&Reg,
+      &AddressCells, &SizeCells, &RegSize)) ||
+      (RegSize < 2 * sizeof (UINT64)))
+  {
+    return FALSE;
+  }
+
+  Header = MapTable (SwapBytes64 (ReadUnaligned64 (Reg)));
+  if (Header == NULL) {
+    return FALSE;
+  }
+
+  Forward = FindRecord (Header, CB_TAG_FORWARD);
+  if (Forward != NULL) {
+    Header = MapTable (ReadUnaligned64 (&Forward->forward));
+  }
+
+  mHeader = Header;
+
   return mHeader != NULL;
 }
 
