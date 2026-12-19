@@ -12,8 +12,10 @@
 #include <Coreboot.h>
 #include <Protocol/FdtClient.h>
 #include <Library/BaseLib.h>
+#include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>
 #include <Library/DxeServicesTableLib.h>
+#include <Library/IoLib.h>
 #include <Library/MapMmioLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include "HandoffInternal.h"
@@ -198,20 +200,71 @@ Probe (
 }
 
 STATIC
+UINT32
+ColorMask (
+  IN UINT8  Position,
+  IN UINT8  Size
+  )
+{
+  return (Size == 0) || (Size + Position > 32) ? 0 : (UINT32)(LShiftU64 (1, Size) - 1) << Position;
+}
+
+STATIC
 EFI_STATUS
 GetScanout (
   OUT TROGDOR_SCANOUT  *Scanout
   )
 {
   struct cb_framebuffer  *Fb;
+  EFI_PHYSICAL_ADDRESS   Base;
+  EFI_STATUS             Status;
 
   Fb = FindRecord (mHeader, CB_TAG_FRAMEBUFFER);
   if (Fb == NULL) {
     return EFI_NOT_FOUND;
   }
 
-  // TODO
-  return EFI_UNSUPPORTED;
+  if ((Fb->bits_per_pixel != 32) ||
+      (Fb->x_resolution == 0) || (Fb->y_resolution == 0) ||
+      (Fb->bytes_per_line % 4 != 0) || (Fb->bytes_per_line / 4 < Fb->x_resolution))
+  {
+    return EFI_UNSUPPORTED;
+  }
+
+  Base = ReadUnaligned64 (&Fb->physical_address);
+  if (Base == 0) {
+    DEBUG ((DEBUG_INFO, "coreboot table: framebuffer base is 0, reading SSPP0 source address\n"));
+    Status = MapMmioMemory (SC7180_SSPP_SRC0, sizeof (UINT32), EFI_MEMORY_UC | EFI_MEMORY_XP);
+    if (EFI_ERROR (Status)) {
+      return Status;
+    }
+
+    Base = MmioRead32 (SC7180_SSPP_SRC0);
+    if (Base == 0) {
+      return EFI_NOT_FOUND;
+    }
+  }
+
+  ZeroMem (Scanout, sizeof (*Scanout));
+  Scanout->Base = Base;
+  Scanout->Size = (UINTN)Fb->bytes_per_line * Fb->y_resolution;
+  Scanout->Info.HorizontalResolution = Fb->x_resolution;
+  Scanout->Info.VerticalResolution = Fb->y_resolution;
+  Scanout->Info.PixelsPerScanLine = Fb->bytes_per_line / 4;
+
+  if ((Fb->red_mask_pos == 16) && (Fb->green_mask_pos == 8) && (Fb->blue_mask_pos == 0)) {
+    Scanout->Info.PixelFormat = PixelBlueGreenRedReserved8BitPerColor;
+  } else if ((Fb->red_mask_pos == 0) && (Fb->green_mask_pos == 8) && (Fb->blue_mask_pos == 16)) {
+    Scanout->Info.PixelFormat = PixelRedGreenBlueReserved8BitPerColor;
+  } else {
+    Scanout->Info.PixelFormat = PixelBitMask;
+    Scanout->Info.PixelInformation.RedMask   = ColorMask (Fb->red_mask_pos, Fb->red_mask_size);
+    Scanout->Info.PixelInformation.GreenMask = ColorMask (Fb->green_mask_pos, Fb->green_mask_size);
+    Scanout->Info.PixelInformation.BlueMask  = ColorMask (Fb->blue_mask_pos, Fb->blue_mask_size);
+    Scanout->Info.PixelInformation.ReservedMask = ColorMask (Fb->reserved_mask_pos, Fb->reserved_mask_size);
+  }
+
+  return EFI_SUCCESS;
 }
 
 /**
@@ -224,7 +277,7 @@ MainboardString (
   IN UINTN                      Index
   )
 {
-  UINTN Limit;
+  UINTN  Limit;
 
   Limit = Board->size - OFFSET_OF (struct cb_mainboard, strings);
   if (Index >= Limit) {
@@ -274,22 +327,24 @@ GetDramSize (
   UINT64                  Low  = MAX_UINT64;
   UINT64                  High = 0;
 
-  if ((Memory = FindRecord (mHeader, CB_TAG_MEMORY)) == NULL) {
+  Memory = FindRecord (mHeader, CB_TAG_MEMORY);
+  if (Memory == NULL) {
     return 0;
   }
 
   Count = (Memory->size - sizeof (*Memory)) / sizeof (*Range);
   for (UINTN Index = 0; Index < Count; ++Index) {
     Range = &Memory->map[Index];
+    Start = LShiftU64 (Range->start.hi, 32) | Range->start.lo;
+    End   = Start + (LShiftU64 (Range->size.hi, 32) | Range->size.lo);
+    DEBUG ((DEBUG_INFO, "cb mem %lx-%lx type %u\n", Start, End, Range->type));
+
     if ((Range->type != CB_MEM_RAM) && (Range->type != CB_MEM_TABLE) && (Range->type != CB_MEM_RESERVED)) {
       continue;
     }
-    Start = LShiftU64 (Range->start.hi, 32) | Range->start.lo;
-    End   = Start + (LShiftU64 (Range->size.hi, 32) | Range->size.lo);
-    Low = MIN (Low, Start);
-    High = MAX (High, End);
 
-    DEBUG ((DEBUG_INFO, "cb mem %lx-%lx type %u\n", Start, End, Range->type));
+    Low  = MIN (Low, Start);
+    High = MAX (High, End);
   }
 
   if (High <= Low) {
