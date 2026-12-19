@@ -60,4 +60,24 @@ TrogdorGetDramSize (
   VOID
   );
 
+/**
+  List the memory that the previous firmware leaves to us.
+
+  This includes memory that is in use now: the scanout and this firmware.
+
+  @param[in]  Index  Counts up from 0.
+  @param[out] Base   Start of the range.
+  @param[out] Size   Length of the range in bytes.
+
+  @retval EFI_SUCCESS    Base and Size were filled in.
+  @retval EFI_NOT_FOUND  There are no more ranges, or they are unknown.
+**/
+EFI_STATUS
+EFIAPI
+TrogdorGetRamRange (
+  IN  UINTN                 Index,
+  OUT EFI_PHYSICAL_ADDRESS  *Base,
+  OUT UINT64                *Size
+  );
+
 #endif

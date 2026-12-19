@@ -16,6 +16,7 @@ typedef struct {
   EFI_STATUS     (*GetScanout)(OUT TROGDOR_SCANOUT *Scanout);
   EFI_STATUS     (*GetMainboard)(OUT TROGDOR_MAINBOARD *Mainboard);
   UINT64         (*GetDramSize)(VOID);
+  EFI_STATUS     (*GetRamRange)(IN UINTN Index, OUT EFI_PHYSICAL_ADDRESS *Base, OUT UINT64 *Size);
 } TROGDOR_HANDOFF;
 
 extern CONST TROGDOR_HANDOFF  gCorebootTableHandoff;

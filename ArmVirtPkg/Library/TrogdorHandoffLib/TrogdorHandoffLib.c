@@ -74,3 +74,16 @@ TrogdorGetDramSize (
 
   return (Handoff != NULL) ? Handoff->GetDramSize () : 0;
 }
+
+EFI_STATUS
+EFIAPI
+TrogdorGetRamRange (
+  IN  UINTN                 Index,
+  OUT EFI_PHYSICAL_ADDRESS  *Base,
+  OUT UINT64                *Size
+  )
+{
+  CONST TROGDOR_HANDOFF  *Handoff = ActiveHandoff ();
+
+  return (Handoff != NULL) ? Handoff->GetRamRange (Index, Base, Size) : EFI_NOT_FOUND;
+}

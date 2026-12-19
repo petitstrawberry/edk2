@@ -79,6 +79,20 @@ GetDramSize (
   return MultU64x32 (SIZE_1MB, MmioRead32 (DRAM_MIB));
 }
 
+/**
+  The marker only has the size.
+**/
+STATIC
+EFI_STATUS
+GetRamRange (
+  IN  UINTN                 Index,
+  OUT EFI_PHYSICAL_ADDRESS  *Base,
+  OUT UINT64                *Size
+  )
+{
+  return EFI_NOT_FOUND;
+}
+
 CONST TROGDOR_HANDOFF  gHomestarMarkerHandoff = {
-  "Homestar marker", Probe, GetScanout, GetMainboard, GetDramSize
+  "Homestar marker", Probe, GetScanout, GetMainboard, GetDramSize, GetRamRange
 };

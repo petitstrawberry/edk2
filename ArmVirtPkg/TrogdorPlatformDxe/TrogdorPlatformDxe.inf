@@ -1,5 +1,6 @@
 ## @file
-#  SMBIOS records and the SC7180 xHCI controller for Trogdor Chromebooks.
+#  System memory, SMBIOS records and the SC7180 xHCI controller for Trogdor
+#  Chromebooks.
 #
 #  SPDX-License-Identifier: BSD-2-Clause-Patent
 ##
@@ -26,6 +27,8 @@
   BaseLib
   BaseMemoryLib
   DebugLib
+  DxeServicesTableLib
+  HobLib
   IoLib
   MapMmioLib
   NonDiscoverableDeviceRegistrationLib
@@ -35,11 +38,15 @@
   UefiDriverEntryPoint
 
 [Protocols]
+  gEfiCpuArchProtocolGuid         ## CONSUMES
   gEfiSmbiosProtocolGuid          ## CONSUMES
   gFdtClientProtocolGuid          ## CONSUMES
 
 [FixedPcd]
   gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareVersionString
 
+[Pcd]
+  gEfiMdeModulePkgTokenSpaceGuid.PcdDxeNxMemoryProtectionPolicy
+
 [Depex]
-  gEfiSmbiosProtocolGuid AND gFdtClientProtocolGuid
+  gEfiCpuArchProtocolGuid AND gEfiSmbiosProtocolGuid AND gFdtClientProtocolGuid

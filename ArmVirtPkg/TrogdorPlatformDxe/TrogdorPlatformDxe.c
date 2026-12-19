@@ -1,5 +1,6 @@
 /** @file
-  SMBIOS records and the SC7180 xHCI controller for Trogdor Chromebooks.
+  System memory, SMBIOS records and the SC7180 xHCI controller for Trogdor
+  Chromebooks.
 
   The board is whatever TrogdorGetMainboard() says. mBoards only adds marketing
   names; a board that is not listed is reported under its coreboot strings, and
@@ -10,11 +11,14 @@
 
 #include <Uefi.h>
 #include <IndustryStandard/SmBios.h>
+#include <Protocol/Cpu.h>
 #include <Protocol/FdtClient.h>
 #include <Protocol/Smbios.h>
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>
+#include <Library/DxeServicesTableLib.h>
+#include <Library/HobLib.h>
 #include <Library/IoLib.h>
 #include <Library/MapMmioLib.h>
 #include <Library/NonDiscoverableDeviceRegistrationLib.h>
@@ -188,6 +192,136 @@ PublishSmbios (
 }
 
 /**
+  Give a range to DXE, except for what it already knows about.
+**/
+STATIC
+VOID
+AddRamRange (
+  IN EFI_CPU_ARCH_PROTOCOL  *Cpu,
+  IN EFI_PHYSICAL_ADDRESS   Base,
+  IN EFI_PHYSICAL_ADDRESS   End
+  )
+{
+  EFI_GCD_MEMORY_SPACE_DESCRIPTOR  Descriptor;
+  EFI_PHYSICAL_ADDRESS             Next;
+  UINT64                           Capabilities;
+  UINT64                           Attributes;
+  EFI_STATUS                       Status;
+
+  // As HighMemDxe does: execute protection goes to the page tables only,
+  // as a GCD attribute it would also stick to code loaded there.
+  Attributes = EFI_MEMORY_WB;
+  if ((PcdGet64 (PcdDxeNxMemoryProtectionPolicy) & LShiftU64 (1, EfiConventionalMemory)) != 0) {
+    Attributes |= EFI_MEMORY_XP;
+  }
+
+  //
+  // Use the capabilities of the memory that DXE started with, which this driver
+  // is loaded in. The UEFI memory map keeps adjacent memory apart when they
+  // differ, and Limine stops at "Memory map corruption" because it merges it.
+  //
+  Status = gDS->GetMemorySpaceDescriptor ((UINTN)mBoards, &Descriptor);
+  if (EFI_ERROR (Status)) {
+    return;
+  }
+
+  Capabilities = Descriptor.Capabilities;
+  for ( ; Base < End; Base = Next) {
+    Status = gDS->GetMemorySpaceDescriptor (Base, &Descriptor);
+    if (EFI_ERROR (Status)) {
+      return;
+    }
+
+    Next = MIN (End, Descriptor.BaseAddress + Descriptor.Length);
+    if (Descriptor.GcdMemoryType != EfiGcdMemoryTypeNonExistent) {
+      continue;
+    }
+
+    // Map it first, DXE may use it as soon as it is added.
+    Status = Cpu->SetMemoryAttributes (Cpu, Base, Next - Base, Attributes);
+    if (!EFI_ERROR (Status)) {
+      Status = gDS->AddMemorySpace (EfiGcdMemoryTypeSystemMemory, Base, Next - Base, Capabilities);
+    }
+
+    if (!EFI_ERROR (Status)) {
+      Status = gDS->SetMemorySpaceAttributes (Base, Next - Base, EFI_MEMORY_WB);
+    }
+
+    DEBUG ((DEBUG_INFO, "Trogdor RAM %lx-%lx capabilities %lx: %r\n", Base, Next, Capabilities, Status));
+  }
+}
+
+/**
+  Add the memory that the wrapper's device tree does not have.
+
+  The device tree describes a small arena for PrePi. The scanout and the image
+  of this firmware are inside of what coreboot calls RAM, and stay out.
+**/
+STATIC
+VOID
+AddSystemMemory (
+  VOID
+  )
+{
+  struct {
+    EFI_PHYSICAL_ADDRESS    Base;
+    EFI_PHYSICAL_ADDRESS    End;
+  }                      Used[4];
+  UINTN                  UsedCount = 0;
+  EFI_CPU_ARCH_PROTOCOL  *Cpu;
+  TROGDOR_SCANOUT        Scanout;
+  EFI_PEI_HOB_POINTERS   Hob;
+  EFI_PHYSICAL_ADDRESS   Base;
+  EFI_PHYSICAL_ADDRESS   End;
+  EFI_PHYSICAL_ADDRESS   Stop;
+  EFI_PHYSICAL_ADDRESS   Resume;
+  UINT64                 Size;
+
+  if (EFI_ERROR (gBS->LocateProtocol (&gEfiCpuArchProtocolGuid, NULL, (VOID **)&Cpu))) {
+    return;
+  }
+
+  if (!EFI_ERROR (TrogdorGetScanout (&Scanout))) {
+    Used[UsedCount].Base  = Scanout.Base & ~(UINT64)EFI_PAGE_MASK;
+    Used[UsedCount++].End = ALIGN_VALUE (Scanout.Base + Scanout.Size, SIZE_4KB);
+  }
+
+  // The wrapper is in the same 2 MiB block as the start of the image.
+  for (Hob.Raw = GetFirstHob (EFI_HOB_TYPE_FV); Hob.Raw != NULL; Hob.Raw = GetNextHob (EFI_HOB_TYPE_FV, GET_NEXT_HOB (Hob))) {
+    if (UsedCount == ARRAY_SIZE (Used)) {
+      DEBUG ((DEBUG_ERROR, "%a: too many firmware volumes\n", __func__));
+      return;
+    }
+
+    Used[UsedCount].Base  = Hob.FirmwareVolume->BaseAddress & ~(UINT64)(SIZE_2MB - 1);
+    Used[UsedCount++].End = ALIGN_VALUE (Hob.FirmwareVolume->BaseAddress + Hob.FirmwareVolume->Length, SIZE_2MB);
+  }
+
+  for (UINTN Index = 0; !EFI_ERROR (TrogdorGetRamRange (Index, &Base, &Size)); Index++) {
+    if (Base > MAX_UINT64 - Size) {
+      continue;
+    }
+
+    End  = (Base + Size) & ~(UINT64)EFI_PAGE_MASK;
+    Base = ALIGN_VALUE (Base, SIZE_4KB);
+    while (Base < End) {
+      // Go up to the next range in use and continue behind it.
+      Stop   = End;
+      Resume = End;
+      for (UINTN Entry = 0; Entry < UsedCount; Entry++) {
+        if ((Used[Entry].End > Base) && (Used[Entry].Base < Stop)) {
+          Stop   = MAX (Base, Used[Entry].Base);
+          Resume = Used[Entry].End;
+        }
+      }
+
+      AddRamRange (Cpu, Base, Stop);
+      Base = Resume;
+    }
+  }
+}
+
+/**
   Assign a BAR to the qemu-xhci controller and enable it.
 
   @retval EFI_NOT_FOUND  QEMU was started without the controller.
@@ -282,6 +416,11 @@ TrogdorPlatformEntry (
 
   // SC7180 has no PL011; QEMU virt always does.
   IsQemu = !EFI_ERROR (Fdt->FindCompatibleNode (Fdt, "arm,pl011", &Node));
+
+  // QEMU tests hand over made-up tables, whose memory need not exist.
+  if (!IsQemu) {
+    AddSystemMemory ();
+  }
 
   Status = gBS->LocateProtocol (&gEfiSmbiosProtocolGuid, NULL, (VOID **)&Smbios);
   if (!EFI_ERROR (Status)) {

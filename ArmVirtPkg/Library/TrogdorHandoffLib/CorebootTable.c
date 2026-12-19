@@ -354,6 +354,36 @@ GetDramSize (
   return ALIGN_VALUE (High - Low, SIZE_256MB);
 }
 
+STATIC
+EFI_STATUS
+GetRamRange (
+  IN  UINTN                 Index,
+  OUT EFI_PHYSICAL_ADDRESS  *Base,
+  OUT UINT64                *Size
+  )
+{
+  struct cb_memory        *Memory;
+  struct cb_memory_range  *Range;
+  UINTN                   Count;
+
+  Memory = FindRecord (mHeader, CB_TAG_MEMORY);
+  if (Memory == NULL) {
+    return EFI_NOT_FOUND;
+  }
+
+  Count = (Memory->size - sizeof (*Memory)) / sizeof (*Range);
+  for (UINTN Entry = 0; Entry < Count; Entry++) {
+    Range = &Memory->map[Entry];
+    if ((Range->type == CB_MEM_RAM) && (Index-- == 0)) {
+      *Base = LShiftU64 (Range->start.hi, 32) | Range->start.lo;
+      *Size = LShiftU64 (Range->size.hi, 32) | Range->size.lo;
+      return EFI_SUCCESS;
+    }
+  }
+
+  return EFI_NOT_FOUND;
+}
+
 CONST TROGDOR_HANDOFF  gCorebootTableHandoff = {
-  "coreboot table", Probe, GetScanout, GetMainboard, GetDramSize
+  "coreboot table", Probe, GetScanout, GetMainboard, GetDramSize, GetRamRange
 };
