@@ -1,0 +1,45 @@
+## @file
+#  Give the operating system the device tree of the Trogdor board it runs on.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = TrogdorDtbDxe
+  FILE_GUID                      = 24E4A968-A1AC-4F4A-855D-BB6B8E59FF89
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = TrogdorDtbEntry
+
+[Sources]
+  TrogdorDtbDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  ArmVirtPkg/ArmVirtPkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  DxeServicesLib
+  DxeServicesTableLib
+  FdtLib
+  MemoryAllocationLib
+  PrintLib
+  TrogdorHandoffLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  UefiLib
+
+[Guids]
+  gFdtTableGuid                    ## SOMETIMES_PRODUCES ## SystemTable
+
+[Protocols]
+  gFdtClientProtocolGuid           ## CONSUMES
+
+[Depex]
+  gFdtClientProtocolGuid

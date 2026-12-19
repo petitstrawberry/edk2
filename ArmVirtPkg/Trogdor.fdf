@@ -131,6 +131,16 @@ READ_LOCK_STATUS   = TRUE
   INF MdeModulePkg/Universal/SmbiosDxe/SmbiosDxe.inf
   INF ArmVirtPkg/TrogdorPlatformDxe/TrogdorPlatformDxe.inf
   INF ArmVirtPkg/TrogdorSdhciDxe/TrogdorSdhciDxe.inf
+  INF ArmVirtPkg/TrogdorDtbDxe/TrogdorDtbDxe.inf
+!ifdef $(TROGDOR_DTBS)
+  #
+  # Device trees of the boards for TrogdorDtbDxe, joined with each one padded to
+  # 8 bytes. They come from Linux: build -D TROGDOR_DTBS=<absolute path>.
+  #
+  FILE FREEFORM = 1D7B4BD1-6C0E-4B62-9A3F-520E8C71D426 {
+    SECTION RAW = $(TROGDOR_DTBS)
+  }
+!endif
   INF MdeModulePkg/Bus/Pci/NonDiscoverablePciDeviceDxe/NonDiscoverablePciDeviceDxe.inf
   INF MdeModulePkg/Bus/Pci/XhciDxe/XhciDxe.inf
   INF MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHcDxe.inf

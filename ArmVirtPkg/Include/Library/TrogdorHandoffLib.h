@@ -23,6 +23,8 @@ typedef struct {
 typedef struct {
   CONST CHAR8    *Vendor;        // e.g. "Google"
   CONST CHAR8    *PartNumber;    // e.g. "Coachz", "Homestar"
+  UINT32         Revision;       // MAX_UINT32 if unknown
+  UINT32         Sku;            // MAX_UINT32 if unknown
 } TROGDOR_MAINBOARD;
 
 /**

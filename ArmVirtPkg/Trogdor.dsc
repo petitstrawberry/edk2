@@ -254,6 +254,7 @@
   MdeModulePkg/Universal/SmbiosDxe/SmbiosDxe.inf
   ArmVirtPkg/TrogdorPlatformDxe/TrogdorPlatformDxe.inf
   ArmVirtPkg/TrogdorSdhciDxe/TrogdorSdhciDxe.inf
+  ArmVirtPkg/TrogdorDtbDxe/TrogdorDtbDxe.inf
   MdeModulePkg/Bus/Pci/NonDiscoverablePciDeviceDxe/NonDiscoverablePciDeviceDxe.inf
   MdeModulePkg/Bus/Pci/XhciDxe/XhciDxe.inf
   MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHcDxe.inf

@@ -67,6 +67,8 @@ GetMainboard (
 {
   Mainboard->Vendor     = "Google";
   Mainboard->PartNumber = "Homestar";
+  Mainboard->Revision   = MAX_UINT32;
+  Mainboard->Sku        = MAX_UINT32;
   return EFI_SUCCESS;
 }
 

@@ -27,6 +27,26 @@
 // coreboot reports none, and keeps it scanning out for alternate firmware.
 #define SC7180_SSPP_SRC0  0x0AE05014U
 
+// Records that Coreboot.h does not have. Older coreboot has one for each ID.
+#define CB_TAG_BOARD_ID      0x0025
+#define CB_TAG_SKU_ID        0x002d
+#define CB_TAG_BOARD_CONFIG  0x0040
+
+struct cb_strapping_id {
+  UINT32    tag;
+  UINT32    size;
+  UINT32    id_code;
+};
+
+struct cb_board_config {
+  UINT32    tag;
+  UINT32    size;
+  UINT32    fw_config[2];
+  UINT32    board_id;
+  UINT32    ram_code;
+  UINT32    sku_id;
+};
+
 STATIC struct cb_header  *mHeader;
 
 /**
@@ -291,13 +311,29 @@ MainboardString (
   return (CONST CHAR8 *)&Board->strings[Index];
 }
 
+/**
+  @return The ID in a record of older coreboot, or MAX_UINT32 if unknown.
+**/
+STATIC
+UINT32
+StrappingId (
+  IN UINT32  Tag
+  )
+{
+  struct cb_strapping_id  *Id;
+
+  Id = FindRecord (mHeader, Tag);
+  return ((Id != NULL) && (Id->size >= sizeof (*Id))) ? Id->id_code : MAX_UINT32;
+}
+
 STATIC
 EFI_STATUS
 GetMainboard (
   OUT TROGDOR_MAINBOARD  *Mainboard
   )
 {
-  struct cb_mainboard  *Board;
+  struct cb_mainboard     *Board;
+  struct cb_board_config  *Config;
 
   Board = FindRecord (mHeader, CB_TAG_MAINBOARD);
   if ((Board == NULL) || (Board->size <= OFFSET_OF (struct cb_mainboard, strings))) {
@@ -308,6 +344,15 @@ GetMainboard (
   Mainboard->PartNumber = MainboardString (Board, Board->part_number_idx);
   if ((Mainboard->Vendor == NULL) || (Mainboard->PartNumber == NULL)) {
     return EFI_NOT_FOUND;
+  }
+
+  Config = FindRecord (mHeader, CB_TAG_BOARD_CONFIG);
+  if ((Config != NULL) && (Config->size >= sizeof (*Config))) {
+    Mainboard->Revision = Config->board_id;
+    Mainboard->Sku      = Config->sku_id;
+  } else {
+    Mainboard->Revision = StrappingId (CB_TAG_BOARD_ID);
+    Mainboard->Sku      = StrappingId (CB_TAG_SKU_ID);
   }
 
   return EFI_SUCCESS;
