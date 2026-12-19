@@ -32,7 +32,7 @@ STATIC struct cb_header  *mHeader;
 STATIC
 VOID *
 FindRecord (
-  IN struct cb_header *Header,
+  IN struct cb_header  *Header,
   IN UINT32            Tag
   )
 {
@@ -148,7 +148,7 @@ MapTable (
       (Header->table_bytes > MAX_TABLE_BYTES) ||
       EFI_ERROR (MapTableRange (Base, Header->header_bytes + Header->table_bytes)) ||
       (CbCheckSum16 ((UINT8 *)Header, Header->header_bytes) != 0) ||
-      (CbCheckSum16 ((UINT8 *)Header + Header->header_bytes, Header->table_bytes) != 0))
+      (CbCheckSum16 ((UINT8 *)Header + Header->header_bytes, Header->table_bytes) != Header->table_checksum))
   {
     return NULL;
   }
