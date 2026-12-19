@@ -1,0 +1,38 @@
+## @file
+#  The SC7180 eMMC and SD host controllers of Trogdor Chromebooks.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = TrogdorSdhciDxe
+  FILE_GUID                      = 6C1CD98F-DEE7-412D-8008-88F037FF83E0
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = TrogdorSdhciEntry
+
+[Sources]
+  TrogdorSdhciDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  ArmVirtPkg/ArmVirtPkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  OvmfPkg/OvmfPkg.dec
+
+[LibraryClasses]
+  DebugLib
+  IoLib
+  MapMmioLib
+  NonDiscoverableDeviceRegistrationLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Protocols]
+  gEdkiiSdMmcOverrideProtocolGuid  ## PRODUCES
+  gFdtClientProtocolGuid           ## CONSUMES
+
+[Depex]
+  gFdtClientProtocolGuid
