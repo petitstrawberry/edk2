@@ -1,0 +1,39 @@
+## @file
+#  Graphics Output on the scanout that coreboot or Depthcharge left running.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = TrogdorGopDxe
+  FILE_GUID                      = C6EFD0A4-F14D-4291-A26E-E233EA2DE5CB
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = TrogdorGopEntry
+
+[Sources]
+  TrogdorGopDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  ArmVirtPkg/ArmVirtPkg.dec
+  OvmfPkg/OvmfPkg.dec
+
+[LibraryClasses]
+  BaseMemoryLib
+  DebugLib
+  FrameBufferBltLib
+  MapMmioLib
+  MemoryAllocationLib
+  TrogdorHandoffLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Protocols]
+  gEfiDevicePathProtocolGuid      ## PRODUCES
+  gEfiGraphicsOutputProtocolGuid  ## PRODUCES
+
+[Depex]
+  TRUE

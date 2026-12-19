@@ -1,0 +1,42 @@
+## @file
+#  Handoff from the previous firmware on Trogdor (SC7180) Chromebooks.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = TrogdorHandoffLib
+  FILE_GUID                      = 92DB61F0-0D7E-4834-BBCE-641DF2CF4576
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = TrogdorHandoffLib|DXE_DRIVER
+
+[Sources]
+  CorebootTable.c
+  HandoffInternal.h
+  HomestarMarker.c
+  TrogdorHandoffLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  OvmfPkg/OvmfPkg.dec
+  ArmVirtPkg/ArmVirtPkg.dec
+  UefiPayloadPkg/UefiPayloadPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  DxeServicesTableLib
+  IoLib
+  MapMmioLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gFdtClientProtocolGuid          ## CONSUMES
+
+[Depex]
+  gFdtClientProtocolGuid AND gEfiCpuArchProtocolGuid

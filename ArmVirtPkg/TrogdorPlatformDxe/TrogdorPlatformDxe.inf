@@ -1,0 +1,45 @@
+## @file
+#  SMBIOS records and the SC7180 xHCI controller for Trogdor Chromebooks.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = TrogdorPlatformDxe
+  FILE_GUID                      = 3E13FEE1-3BB6-45AD-8036-571FC6D58F2B
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = TrogdorPlatformEntry
+
+[Sources]
+  TrogdorPlatformDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  ArmVirtPkg/ArmVirtPkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  OvmfPkg/OvmfPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  IoLib
+  MapMmioLib
+  NonDiscoverableDeviceRegistrationLib
+  PcdLib
+  TrogdorHandoffLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Protocols]
+  gEfiSmbiosProtocolGuid          ## CONSUMES
+  gFdtClientProtocolGuid          ## CONSUMES
+
+[FixedPcd]
+  gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareVersionString
+
+[Depex]
+  gEfiSmbiosProtocolGuid AND gFdtClientProtocolGuid
